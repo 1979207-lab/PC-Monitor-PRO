@@ -1,0 +1,13 @@
+<Application x:Class="PCMonitorPRO.App"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ StartupUri="MainWindow.xaml">
+ <Application.Resources>
+  <Color x:Key="Bg">#090E19</Color>
+  <Color x:Key="Panel">#111B2B</Color>
+  <Color x:Key="Accent">#36D7FF</Color>
+  <SolidColorBrush x:Key="BgBrush" Color="{StaticResource Bg}"/>
+  <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource Panel}"/>
+  <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource Accent}"/>
+ </Application.Resources>
+</Application>

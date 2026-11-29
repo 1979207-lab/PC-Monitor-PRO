@@ -1,0 +1,20 @@
+name: Build PC Monitor PRO
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish Windows app
+        run: dotnet publish PCMonitorPRO.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: PC-Monitor-PRO-Windows-x64
+          path: bin/Release/net8.0-windows/win-x64/publish/
