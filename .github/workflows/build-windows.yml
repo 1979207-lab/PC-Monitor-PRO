@@ -28,19 +28,16 @@ jobs:
           Set-Content -Path $project -Value $content -Encoding utf8
           $source = 'PC-Monitor-PRO/MainWindow.xaml.cs'
           $code = Get-Content $source -Raw
-          $old = @'
-          var info = new Microsoft.VisualBasic.Devices.ComputerInfo();
-                      ulong ramTotal = info.TotalPhysicalMemory, ramFree = info.AvailablePhysicalMemory;
-          '@
-          $new = @'
+          $pattern = '(?m)^\s*var info = new Microsoft\.VisualBasic\.Devices\.ComputerInfo\(\);\s*\r?\n\s*ulong ramTotal = info\.TotalPhysicalMemory, ramFree = info\.AvailablePhysicalMemory;'
+          $replacement = @'
           using var ramSearcher = new ManagementObjectSearcher("SELECT TotalVisibleMemorySize, FreePhysicalMemory FROM Win32_OperatingSystem");
                       using var ramResults = ramSearcher.Get();
                       var ramInfo = ramResults.Cast<ManagementObject>().FirstOrDefault();
                       ulong ramTotal = Convert.ToUInt64(ramInfo?["TotalVisibleMemorySize"] ?? 0UL) * 1024UL;
                       ulong ramFree = Convert.ToUInt64(ramInfo?["FreePhysicalMemory"] ?? 0UL) * 1024UL;
           '@
-          if (-not $code.Contains('Microsoft.VisualBasic.Devices.ComputerInfo')) { throw 'Expected RAM code not found; refusing unsafe patch.' }
-          $code = $code.Replace($old, $new)
+          $code = [regex]::Replace($code, $pattern, $replacement)
+          if ($code -match 'Microsoft\.VisualBasic\.Devices\.ComputerInfo') { throw 'RAM code patch failed: legacy ComputerInfo reference remains.' }
           Set-Content -Path $source -Value $code -Encoding utf8
           Select-String -Path $source -Pattern 'ramSearcher|ramTotal|ramFree'
       - name: Publish Windows x64
