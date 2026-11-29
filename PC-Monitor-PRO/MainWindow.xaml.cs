@@ -275,10 +275,10 @@ public partial class MainWindow : Window
         if (ProcessList.SelectedItem is not ProcessItem item) { System.Windows.MessageBox.Show("Сначала выбери процесс в списке.", "Диспетчер процессов", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         string[] protectedNames = ["System", "Idle", "csrss", "wininit", "services", "lsass", "smss", "winlogon"];
         if (item.Id <= 4 || item.Id == Environment.ProcessId || protectedNames.Contains(item.Name, StringComparer.OrdinalIgnoreCase))
-        { MessageBox.Show("Этот системный процесс защищён от завершения.", "Диспетчер процессов", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        if (MessageBox.Show($"Завершить процесс {item.Name} (PID {item.Id})? Несохранённые данные программы могут быть потеряны.", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        { System.Windows.MessageBox.Show("Этот системный процесс защищён от завершения.", "Диспетчер процессов", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        if (System.Windows.MessageBox.Show($"Завершить процесс {item.Name} (PID {item.Id})? Несохранённые данные программы могут быть потеряны.", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         try { using var p = Process.GetProcessById(item.Id); p.Kill(entireProcessTree: true); AddAlert($"Завершён процесс: {item.Name} (PID {item.Id})", "process"); }
-        catch (Exception ex) { MessageBox.Show($"Не удалось завершить процесс: {ex.Message}", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); }
+        catch (Exception ex) { System.Windows.MessageBox.Show($"Не удалось завершить процесс: {ex.Message}", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); }
         UpdateTopProcesses(0, 0);
     }
     private void AddAlert(string message, string key)
@@ -309,7 +309,7 @@ public partial class MainWindow : Window
     private void Restart_Click(object sender, RoutedEventArgs e) => SchedulePower("/r", "перезагрузка");
     private void SchedulePower(string mode, string label)
     {
-        if (MessageBox.Show($"Запланировать {label} компьютера через 60 секунд?", "Управление питанием", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (System.Windows.MessageBox.Show($"Запланировать {label} компьютера через 60 секунд?", "Управление питанием", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         try { Process.Start(new ProcessStartInfo("shutdown.exe", $"{mode} /t 60 /c \"PC Monitor PRO\"") { UseShellExecute = false, CreateNoWindow = true }); PowerStatus.Text = $"Запланировано: {label} через 60 секунд"; }
         catch (Exception ex) { PowerStatus.Text = "Ошибка команды питания: " + ex.Message; }
     }
@@ -320,7 +320,7 @@ public partial class MainWindow : Window
     }
     private void Sleep_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Перевести компьютер в спящий режим?", "Управление питанием", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (System.Windows.MessageBox.Show("Перевести компьютер в спящий режим?", "Управление питанием", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try { Forms.Application.SetSuspendState(Forms.PowerState.Suspend, false, false); }
         catch (Exception ex) { PowerStatus.Text = "Не удалось включить сон: " + ex.Message; }
     }
