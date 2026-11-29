@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, master]
     paths:
+      - 'PC-Monitor-PRO/**'
       - 'PC-Monitor-PRO-source.zip'
       - '.github/workflows/build-windows.yml'
   workflow_dispatch:
@@ -16,9 +17,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Extract project
-        shell: pwsh
-        run: Expand-Archive -LiteralPath PC-Monitor-PRO-source.zip -DestinationPath .
       - name: Fix package and RAM compatibility
         shell: pwsh
         run: |
