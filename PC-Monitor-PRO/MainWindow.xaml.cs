@@ -272,7 +272,7 @@ public partial class MainWindow : Window
     }
     private void KillProcess_Click(object sender, RoutedEventArgs e)
     {
-        if (ProcessList.SelectedItem is not ProcessItem item) { MessageBox.Show("Сначала выбери процесс в списке.", "Диспетчер процессов", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        if (ProcessList.SelectedItem is not ProcessItem item) { System.Windows.MessageBox.Show("Сначала выбери процесс в списке.", "Диспетчер процессов", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         string[] protectedNames = ["System", "Idle", "csrss", "wininit", "services", "lsass", "smss", "winlogon"];
         if (item.Id <= 4 || item.Id == Environment.ProcessId || protectedNames.Contains(item.Name, StringComparer.OrdinalIgnoreCase))
         { MessageBox.Show("Этот системный процесс защищён от завершения.", "Диспетчер процессов", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
