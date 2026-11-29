@@ -18,7 +18,7 @@ public partial class MainWindow : Window
 {
     private readonly Computer computer = new() { IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true, IsMotherboardEnabled = true, IsStorageEnabled = true, IsNetworkEnabled = true };
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly ObservableCollection<DiskItem> disks = new();
     private readonly Dictionary<string, long> previousBytes = new();
     private DateTime previousNetworkTime = DateTime.UtcNow;
@@ -35,6 +35,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("PC-Monitor-PRO/1.0 (Windows desktop app)");
+        http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         DiskList.ItemsSource = disks;
         LoadSettings();
         CityBox.Text = city;
@@ -127,28 +129,86 @@ public partial class MainWindow : Window
 
     private async Task LoadWeatherAsync()
     {
-        if (weatherBusy) return; weatherBusy = true;
+        if (weatherBusy) return;
+        weatherBusy = true;
+        WeatherDesc.Text = "Подключение к погодным сервисам...";
         try
         {
-            WeatherDesc.Text = "Загрузка прогноза...";
-            var geoUrl = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=ru&format=json";
-            using var geo = await http.GetStreamAsync(geoUrl);
-            using var gd = await JsonDocument.ParseAsync(geo);
-            if (!gd.RootElement.TryGetProperty("results", out var results) || results.GetArrayLength() == 0) throw new Exception("Город не найден");
-            var place = results[0];
-            double lat = place.GetProperty("latitude").GetDouble(), lon = place.GetProperty("longitude").GetDouble();
-            WeatherPlace.Text = $"{place.GetProperty("name").GetString()}, {place.GetProperty("country").GetString()}";
-            var url = $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto";
-            using var stream = await http.GetStreamAsync(url);
-            using var doc = await JsonDocument.ParseAsync(stream);
-            var cur = doc.RootElement.GetProperty("current");
-            WeatherTemp.Text = $"{cur.GetProperty("temperature_2m").GetDouble():0}°C";
-            WeatherDesc.Text = WeatherName(cur.GetProperty("weather_code").GetInt32()) + $" • ощущается {cur.GetProperty("apparent_temperature").GetDouble():0}°C";
-            WeatherExtra.Text = $"Влажность: {cur.GetProperty("relative_humidity_2m").GetInt32()}% • Ветер: {cur.GetProperty("wind_speed_10m").GetDouble():0} км/ч";
+            // Основной источник — Open-Meteo. Если он недоступен в сети пользователя,
+            // автоматически пробуем независимый резервный источник wttr.in.
+            try
+            {
+                await LoadOpenMeteoAsync();
+                WeatherDesc.Text += "  • Open-Meteo";
+            }
+            catch (Exception primaryError)
+            {
+                try
+                {
+                    await LoadWttrAsync();
+                    WeatherDesc.Text += "  • резервный источник";
+                }
+                catch (Exception backupError)
+                {
+                    WeatherTemp.Text = "—°C";
+                    WeatherDesc.Text = "Не удалось получить погоду ни из одного источника";
+                    WeatherExtra.Text = $"Open-Meteo: {ShortError(primaryError)} | Резерв: {ShortError(backupError)}";
+                }
+            }
         }
-        catch { WeatherDesc.Text = "Погода недоступна. Проверьте город и интернет."; }
         finally { weatherBusy = false; }
     }
+
+    private async Task LoadOpenMeteoAsync()
+    {
+        var geoUrl = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=ru&format=json";
+        var geoJson = await http.GetStringAsync(geoUrl);
+        using var gd = JsonDocument.Parse(geoJson);
+        if (!gd.RootElement.TryGetProperty("results", out var results) || results.GetArrayLength() == 0)
+            throw new Exception("город не найден в геокодере");
+        var place = results[0];
+        double lat = place.GetProperty("latitude").GetDouble();
+        double lon = place.GetProperty("longitude").GetDouble();
+        string placeName = place.GetProperty("name").GetString() ?? city;
+        string country = place.TryGetProperty("country", out var c) ? c.GetString() ?? "" : "";
+        var url = $"https://api.open-meteo.com/v1/forecast?latitude={lat.ToString(System.Globalization.CultureInfo.InvariantCulture)}&longitude={lon.ToString(System.Globalization.CultureInfo.InvariantCulture)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto";
+        var weatherJson = await http.GetStringAsync(url);
+        using var doc = JsonDocument.Parse(weatherJson);
+        var cur = doc.RootElement.GetProperty("current");
+        WeatherPlace.Text = string.IsNullOrWhiteSpace(country) ? placeName : $"{placeName}, {country}";
+        WeatherTemp.Text = $"{cur.GetProperty("temperature_2m").GetDouble():0}°C";
+        WeatherDesc.Text = WeatherName(cur.GetProperty("weather_code").GetInt32()) + $" • ощущается {cur.GetProperty("apparent_temperature").GetDouble():0}°C";
+        WeatherExtra.Text = $"Влажность: {cur.GetProperty("relative_humidity_2m").GetInt32()}% • Ветер: {cur.GetProperty("wind_speed_10m").GetDouble():0} км/ч";
+    }
+
+    private async Task LoadWttrAsync()
+    {
+        var url = $"https://wttr.in/{Uri.EscapeDataString(city)}?format=j1";
+        var json = await http.GetStringAsync(url);
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var current = root.GetProperty("current_condition")[0];
+        string placeName = city;
+        if (root.TryGetProperty("nearest_area", out var areas) && areas.GetArrayLength() > 0)
+        {
+            var area = areas[0].GetProperty("areaName");
+            if (area.GetArrayLength() > 0) placeName = area[0].GetProperty("value").GetString() ?? city;
+        }
+        string description = current.GetProperty("weatherDesc")[0].GetProperty("value").GetString() ?? "Погодные условия";
+        WeatherPlace.Text = placeName;
+        WeatherTemp.Text = $"{current.GetProperty("temp_C").GetString()}°C";
+        WeatherDesc.Text = $"{description} • ощущается {current.GetProperty("FeelsLikeC").GetString()}°C";
+        WeatherExtra.Text = $"Влажность: {current.GetProperty("humidity").GetString()}% • Ветер: {current.GetProperty("windspeedKmph").GetString()} км/ч";
+    }
+
+    private static string ShortError(Exception ex)
+    {
+        string message = ex is HttpRequestException ? "сетевая ошибка" :
+            ex is TaskCanceledException ? "тайм-аут" : ex.Message;
+        return message.Length > 65 ? message[..65] : message;
+    }
+
+    private async void WeatherRefresh_Click(object sender, RoutedEventArgs e) => await LoadWeatherAsync();
     private static string WeatherName(int c) => c switch { 0 => "Ясно", 1 or 2 => "Переменная облачность", 3 => "Пасмурно", 45 or 48 => "Туман", 51 or 53 or 55 => "Морось", 61 or 63 or 65 => "Дождь", 71 or 73 or 75 => "Снег", 80 or 81 or 82 => "Ливень", 95 or 96 or 99 => "Гроза", _ => "Погодные условия" };
     private async void WeatherRefresh_Click(object sender, RoutedEventArgs e) => await LoadWeatherAsync();
     private void LoadSettings()
