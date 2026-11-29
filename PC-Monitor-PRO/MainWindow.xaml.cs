@@ -20,6 +20,10 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly ObservableCollection<DiskItem> disks = new();
+    private readonly ObservableCollection<ProcessItem> processItems = new();
+    private readonly ObservableCollection<string> sensorItems = new();
+    private readonly ObservableCollection<string> alertItems = new();
+    private readonly Dictionary<string, DateTime> alertTimes = new();
     private readonly Dictionary<string, long> previousBytes = new();
     private DateTime previousNetworkTime = DateTime.UtcNow;
     private string? publicIp;
@@ -38,6 +42,9 @@ public partial class MainWindow : Window
         http.DefaultRequestHeaders.UserAgent.ParseAdd("PC-Monitor-PRO/1.0 (Windows desktop app)");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         DiskList.ItemsSource = disks;
+        ProcessList.ItemsSource = processItems;
+        SensorList.ItemsSource = sensorItems;
+        AlertList.ItemsSource = alertItems;
         LoadSettings();
         CityBox.Text = city;
         Topmost = TopCheck.IsChecked == true;
@@ -58,11 +65,16 @@ public partial class MainWindow : Window
         try
         {
             double cpu = 0, cpuTemp = double.NaN, cpuClock = double.NaN, gpu = 0, gpuTemp = double.NaN;
+            sensorItems.Clear();
             foreach (var hw in computer.Hardware)
             {
                 hw.Update();
                 foreach (var s in hw.Sensors)
                 {
+                    if (s.Value is not null && s.SensorType is SensorType.Temperature or SensorType.Fan or SensorType.Voltage or SensorType.Clock or SensorType.Power or SensorType.Load or SensorType.Level)
+                    {
+                        if (sensorItems.Count < 40) sensorItems.Add($"{hw.Name} • {s.Name}: {s.Value:0.0} {s.SensorType}");
+                    }
                     if (hw.HardwareType == HardwareType.Cpu)
                     {
                         if (s.SensorType == SensorType.Load && s.Name.Contains("CPU Total", StringComparison.OrdinalIgnoreCase)) cpu = s.Value ?? cpu;
@@ -75,7 +87,7 @@ public partial class MainWindow : Window
                         if (s.SensorType == SensorType.Temperature && double.IsNaN(gpuTemp)) gpuTemp = s.Value ?? gpuTemp;
                     }
                 }
-                foreach (var sub in hw.SubHardware) sub.Update();
+                foreach (var sub in hw.SubHardware) { sub.Update(); foreach (var ss in sub.Sensors) if (ss.Value is not null && ss.SensorType is SensorType.Temperature or SensorType.Fan or SensorType.Voltage or SensorType.Clock or SensorType.Power or SensorType.Load or SensorType.Level) { if (sensorItems.Count < 40) sensorItems.Add($"{sub.Name} • {ss.Name}: {ss.Value:0.0} {ss.SensorType}"); } }
             }
             cpuTemperature = cpuTemp; gpuTemperature = gpuTemp;
             CpuLoad.Text = $"{cpu:0}%"; CpuBar.Value = Math.Clamp(cpu, 0, 100);
@@ -90,12 +102,13 @@ public partial class MainWindow : Window
             RamLoad.Text = $"{used:0}%"; RamBar.Value = used;
             RamDetail.Text = $"Использовано: {Bytes(ramTotal - ramFree)} / {Bytes(ramTotal)}";
             RamFree.Text = $"Свободно: {Bytes(ramFree)}";
+            SensorSummary.Text = $"Найдено показателей: {sensorItems.Count} • данные зависят от оборудования";
             UpdateDisks();
             var uptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
             UptimeText.Text = $"Работает: {uptime.Days} дн. {uptime.Hours:00}:{uptime.Minutes:00}";
             UpdateNetwork();
             StatusText.Text = "МОНИТОРИНГ АКТИВЕН";
-            UpdateTopProcesses(); CheckAlerts();
+            UpdateTopProcesses(cpu, used); CheckAlerts(cpu, used);
         }
         catch (Exception ex) { StatusText.Text = "Часть показателей недоступна"; SensorText.Text = ex.Message; }
     }
@@ -244,18 +257,74 @@ public partial class MainWindow : Window
         } catch { AlertText.Text = "Не удалось изменить автозапуск Windows"; }
     }
     private void UpdateStartupState() { try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"); StartupCheck.IsChecked = k?.GetValue("PCMonitorPRO") is not null; } catch { } }
-    private void UpdateTopProcesses()
+    private void UpdateTopProcesses(double cpuLoad, double ramLoad)
     {
-        try { TopProcesses.Text = string.Join(" • ", Process.GetProcesses().OrderByDescending(p => { try { return p.WorkingSet64; } catch { return 0L; } }).Take(3).Select(p => $"{p.ProcessName} ({SafeMemory(p)} МБ)")); } catch { }
+        try
+        {
+            processItems.Clear();
+            foreach (var p in Process.GetProcesses().OrderByDescending(p => { try { return p.WorkingSet64; } catch { return 0L; } }).Take(10))
+            {
+                try { processItems.Add(new ProcessItem { Id = p.Id, Name = p.ProcessName, MemoryMb = p.WorkingSet64 / 1024 / 1024, Display = $"{p.ProcessName}  •  PID {p.Id}  •  {p.WorkingSet64 / 1024 / 1024} МБ" }); } catch { }
+            }
+            TopProcesses.Text = $"Топ-10 по памяти • CPU {cpuLoad:0}% • RAM {ramLoad:0}%";
+        }
+        catch { TopProcesses.Text = "Не удалось получить список процессов"; }
     }
-    private static long SafeMemory(Process p) { try { return p.WorkingSet64 / 1024 / 1024; } catch { return 0; } }
-    private void CheckAlerts()
+    private void KillProcess_Click(object sender, RoutedEventArgs e)
     {
-        if ((DateTime.Now - lastAlert).TotalMinutes < 3) return;
-        string warning = !double.IsNaN(cpuTemperature) && cpuTemperature >= 85 ? $"CPU {cpuTemperature:0}°C" : !double.IsNaN(gpuTemperature) && gpuTemperature >= 85 ? $"GPU {gpuTemperature:0}°C" : "";
-        if (warning.Length == 0) return; lastAlert = DateTime.Now; AlertText.Text = "ПЕРЕГРЕВ: " + warning;
-        tray?.ShowBalloonTip(5000, "PC Monitor PRO", warning, Forms.ToolTipIcon.Warning);
+        if (ProcessList.SelectedItem is not ProcessItem item) { MessageBox.Show("Сначала выбери процесс в списке.", "Диспетчер процессов", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        string[] protectedNames = ["System", "Idle", "csrss", "wininit", "services", "lsass", "smss", "winlogon"];
+        if (item.Id <= 4 || item.Id == Environment.ProcessId || protectedNames.Contains(item.Name, StringComparer.OrdinalIgnoreCase))
+        { MessageBox.Show("Этот системный процесс защищён от завершения.", "Диспетчер процессов", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        if (MessageBox.Show($"Завершить процесс {item.Name} (PID {item.Id})? Несохранённые данные программы могут быть потеряны.", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try { using var p = Process.GetProcessById(item.Id); p.Kill(entireProcessTree: true); AddAlert($"Завершён процесс: {item.Name} (PID {item.Id})", "process"); }
+        catch (Exception ex) { MessageBox.Show($"Не удалось завершить процесс: {ex.Message}", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); }
+        UpdateTopProcesses(0, 0);
+    }
+    private void AddAlert(string message, string key)
+    {
+        if (alertTimes.TryGetValue(key, out var last) && (DateTime.Now-last).TotalMinutes < 5) return;
+        alertTimes[key] = DateTime.Now;
+        alertItems.Insert(0, $"{DateTime.Now:HH:mm:ss}  •  {message}");
+        while (alertItems.Count > 30) alertItems.RemoveAt(alertItems.Count-1);
+        AlertCount.Text = alertItems.Count.ToString();
+        tray?.ShowBalloonTip(5000, "PC Monitor PRO", message, Forms.ToolTipIcon.Warning);
+    }
+    private void CheckAlerts(double cpuLoad, double ramLoad)
+    {
+        bool hotCpu = !double.IsNaN(cpuTemperature) && cpuTemperature >= 85;
+        bool hotGpu = !double.IsNaN(gpuTemperature) && gpuTemperature >= 85;
+        bool highCpu = cpuLoad >= 95;
+        bool highRam = ramLoad >= 92;
+        if (hotCpu) AddAlert($"Перегрев процессора: {cpuTemperature:0}°C", "cpu-temp");
+        if (hotGpu) AddAlert($"Перегрев видеокарты: {gpuTemperature:0}°C", "gpu-temp");
+        if (highCpu) AddAlert($"Высокая нагрузка CPU: {cpuLoad:0}%", "cpu-load");
+        if (highRam) AddAlert($"Мало свободной оперативной памяти: занято {ramLoad:0}%", "ram");
+        foreach (var d in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType == DriveType.Fixed))
+            if (d.AvailableFreeSpace < 10L*1024*1024*1024) AddAlert($"Мало места на {d.Name}: {Bytes(d.AvailableFreeSpace)} свободно", "disk-"+d.Name);
+        AlertText.Text = hotCpu || hotGpu ? "ПЕРЕГРЕВ: проверь охлаждение" : highCpu || highRam ? "ВЫСОКАЯ НАГРУЗКА СИСТЕМЫ" : "Контроль температуры и ресурсов активен";
+    }
+    private void ClearAlerts_Click(object sender, RoutedEventArgs e) { alertItems.Clear(); alertTimes.Clear(); AlertCount.Text = "0"; }
+    private void Shutdown_Click(object sender, RoutedEventArgs e) => SchedulePower("/s", "выключение");
+    private void Restart_Click(object sender, RoutedEventArgs e) => SchedulePower("/r", "перезагрузка");
+    private void SchedulePower(string mode, string label)
+    {
+        if (MessageBox.Show($"Запланировать {label} компьютера через 60 секунд?", "Управление питанием", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try { Process.Start(new ProcessStartInfo("shutdown.exe", $"{mode} /t 60 /c \"PC Monitor PRO\"") { UseShellExecute = false, CreateNoWindow = true }); PowerStatus.Text = $"Запланировано: {label} через 60 секунд"; }
+        catch (Exception ex) { PowerStatus.Text = "Ошибка команды питания: " + ex.Message; }
+    }
+    private void CancelShutdown_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("shutdown.exe", "/a") { UseShellExecute = false, CreateNoWindow = true }); PowerStatus.Text = "Запланированное выключение отменено"; }
+        catch (Exception ex) { PowerStatus.Text = "Нет активной команды или ошибка: " + ex.Message; }
+    }
+    private void Sleep_Click(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show("Перевести компьютер в спящий режим?", "Управление питанием", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try { Forms.Application.SetSuspendState(Forms.PowerState.Suspend, false, false); }
+        catch (Exception ex) { PowerStatus.Text = "Не удалось включить сон: " + ex.Message; }
     }
     protected override void OnClosed(EventArgs e) { timer.Stop(); tray?.Dispose(); computer.Close(); http.Dispose(); base.OnClosed(e); }
 }
+public class ProcessItem { public int Id { get; set; } public string Name { get; set; } = ""; public long MemoryMb { get; set; } public string Display { get; set; } = ""; }
 public class DiskItem { public string Name { get; set; } = ""; public string Summary { get; set; } = ""; public double UsedPercent { get; set; } public string Detail { get; set; } = ""; }
