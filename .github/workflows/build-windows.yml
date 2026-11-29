@@ -1,0 +1,29 @@
+name: Build PC Monitor PRO
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'PC-Monitor-PRO-source.zip'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Extract project
+        shell: pwsh
+        run: Expand-Archive -LiteralPath PC-Monitor-PRO-source.zip -DestinationPath .
+      - name: Publish Windows x64
+        run: dotnet publish PC-Monitor-PRO/PCMonitorPRO.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PC-Monitor-PRO-Windows-x64
+          path: PC-Monitor-PRO/bin/Release/net8.0-windows/win-x64/publish/
+          if-no-files-found: error
