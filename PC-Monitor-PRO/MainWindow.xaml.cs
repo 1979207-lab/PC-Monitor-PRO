@@ -81,7 +81,6 @@ public partial class MainWindow : Window
             CpuClock.Text = $"Частота: {Fmt(cpuClock, " МГц")}";
             GpuLoad.Text = $"{gpu:0}%"; GpuBar.Value = Math.Clamp(gpu, 0, 100);
             GpuTemp.Text = $"Температура: {Fmt(gpuTemp, "°C")}";
-            GpuMemory.Text = "Видеопамять: зависит от датчика GPU";
             var total = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
             var info = new Microsoft.VisualBasic.Devices.ComputerInfo();
             ulong ramTotal = info.TotalPhysicalMemory, ramFree = info.AvailablePhysicalMemory;
