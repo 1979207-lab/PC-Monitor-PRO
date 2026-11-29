@@ -180,11 +180,11 @@ public partial class MainWindow : Window
     private void TopCheck_Changed(object sender, RoutedEventArgs e) { Topmost = TopCheck.IsChecked == true; SaveSettings(); }
     private void StartupCheck_Changed(object sender, RoutedEventArgs e)
     {
-        try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", true);
-            if (k is null) return; if (StartupCheck.IsChecked == true) k.SetValue("PCMonitorPRO", $"\\\"{Environment.ProcessPath}\\\""); else k.DeleteValue("PCMonitorPRO", false);
+        try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
+            if (k is null) return; if (StartupCheck.IsChecked == true) k.SetValue("PCMonitorPRO", $"\"{Environment.ProcessPath}\""); else k.DeleteValue("PCMonitorPRO", false);
         } catch { AlertText.Text = "Не удалось изменить автозапуск Windows"; }
     }
-    private void UpdateStartupState() { try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run"); StartupCheck.IsChecked = k?.GetValue("PCMonitorPRO") is not null; } catch { } }
+    private void UpdateStartupState() { try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"); StartupCheck.IsChecked = k?.GetValue("PCMonitorPRO") is not null; } catch { } }
     private void UpdateTopProcesses()
     {
         try { TopProcesses.Text = string.Join(" • ", Process.GetProcesses().OrderByDescending(p => { try { return p.WorkingSet64; } catch { return 0L; } }).Take(3).Select(p => $"{p.ProcessName} ({SafeMemory(p)} МБ)")); } catch { }
