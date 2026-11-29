@@ -208,7 +208,7 @@ public partial class MainWindow : Window
         return message.Length > 65 ? message[..65] : message;
     }
 
-    private async void WeatherRefresh_Click(object sender, RoutedEventArgs e) => await LoadWeatherAsync();
+
     private static string WeatherName(int c) => c switch { 0 => "Ясно", 1 or 2 => "Переменная облачность", 3 => "Пасмурно", 45 or 48 => "Туман", 51 or 53 or 55 => "Морось", 61 or 63 or 65 => "Дождь", 71 or 73 or 75 => "Снег", 80 or 81 or 82 => "Ливень", 95 or 96 or 99 => "Гроза", _ => "Погодные условия" };
     private async void WeatherRefresh_Click(object sender, RoutedEventArgs e) => await LoadWeatherAsync();
     private void LoadSettings()
