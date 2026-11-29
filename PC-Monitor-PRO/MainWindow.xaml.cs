@@ -9,6 +9,8 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
+using Microsoft.Win32;
+using Forms = System.Windows.Forms;
 
 namespace PCMonitorPRO;
 
@@ -23,11 +25,21 @@ public partial class MainWindow : Window
     private string? publicIp;
     private double? latitude, longitude;
     private bool weatherBusy;
+    private string city = "Барнаул";
+    private Forms.NotifyIcon? tray;
+    private bool allowExit;
+    private DateTime lastAlert = DateTime.MinValue;
+    private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCMonitorPRO", "settings.json");
+    private double cpuTemperature = double.NaN, gpuTemperature = double.NaN;
 
     public MainWindow()
     {
         InitializeComponent();
         DiskList.ItemsSource = disks;
+        LoadSettings();
+        CityBox.Text = city;
+        Topmost = TopCheck.IsChecked == true;
+        InitTray();
         try { computer.Open(); SensorText.Text = "Датчики оборудования подключены"; }
         catch { SensorText.Text = "Датчики недоступны — базовый режим"; }
         OsText.Text = $"Windows: {Environment.OSVersion.Version}";
@@ -35,6 +47,7 @@ public partial class MainWindow : Window
         timer.Start();
         RefreshStats();
         _ = LoadWeatherAsync();
+        UpdateStartupState();
     }
 
     private void RefreshStats()
@@ -62,6 +75,7 @@ public partial class MainWindow : Window
                 }
                 foreach (var sub in hw.SubHardware) sub.Update();
             }
+            cpuTemperature = cpuTemp; gpuTemperature = gpuTemp;
             CpuLoad.Text = $"{cpu:0}%"; CpuBar.Value = Math.Clamp(cpu, 0, 100);
             CpuTemp.Text = $"Температура: {Fmt(cpuTemp, "°C")}";
             CpuClock.Text = $"Частота: {Fmt(cpuClock, " МГц")}";
@@ -80,6 +94,7 @@ public partial class MainWindow : Window
             UptimeText.Text = $"Работает: {uptime.Days} дн. {uptime.Hours:00}:{uptime.Minutes:00}";
             UpdateNetwork();
             StatusText.Text = "МОНИТОРИНГ АКТИВЕН";
+            UpdateTopProcesses(); CheckAlerts();
         }
         catch (Exception ex) { StatusText.Text = "Часть показателей недоступна"; SensorText.Text = ex.Message; }
     }
@@ -116,28 +131,72 @@ public partial class MainWindow : Window
         if (weatherBusy) return; weatherBusy = true;
         try
         {
-            WeatherDesc.Text = "Определяем местоположение и загружаем прогноз...";
-            using var loc = await http.GetStreamAsync("https://ipapi.co/json/");
-            using var doc = await JsonDocument.ParseAsync(loc);
-            var r = doc.RootElement;
-            latitude = r.GetProperty("latitude").GetDouble(); longitude = r.GetProperty("longitude").GetDouble();
-            var city = r.TryGetProperty("city", out var c) ? c.GetString() : "Ваш регион";
-            var country = r.TryGetProperty("country_name", out var cn) ? cn.GetString() : "";
-            WeatherPlace.Text = $"{city}, {country}";
-            var url = $"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&timezone=auto";
-            using var forecast = await http.GetStreamAsync(url);
-            using var fd = await JsonDocument.ParseAsync(forecast);
-            var cur = fd.RootElement.GetProperty("current");
+            WeatherDesc.Text = "Загрузка прогноза...";
+            var geoUrl = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=ru&format=json";
+            using var geo = await http.GetStreamAsync(geoUrl);
+            using var gd = await JsonDocument.ParseAsync(geo);
+            if (!gd.RootElement.TryGetProperty("results", out var results) || results.GetArrayLength() == 0) throw new Exception("Город не найден");
+            var place = results[0];
+            double lat = place.GetProperty("latitude").GetDouble(), lon = place.GetProperty("longitude").GetDouble();
+            WeatherPlace.Text = $"{place.GetProperty("name").GetString()}, {place.GetProperty("country").GetString()}";
+            var url = $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto";
+            using var stream = await http.GetStreamAsync(url);
+            using var doc = await JsonDocument.ParseAsync(stream);
+            var cur = doc.RootElement.GetProperty("current");
             WeatherTemp.Text = $"{cur.GetProperty("temperature_2m").GetDouble():0}°C";
-            var code = cur.GetProperty("weather_code").GetInt32();
-            WeatherDesc.Text = WeatherName(code) + $"  •  ощущается {cur.GetProperty("apparent_temperature").GetDouble():0}°C";
-            WeatherExtra.Text = $"Влажность: {cur.GetProperty("relative_humidity_2m").GetInt32()}%  •  Ветер: {cur.GetProperty("wind_speed_10m").GetDouble():0} км/ч";
+            WeatherDesc.Text = WeatherName(cur.GetProperty("weather_code").GetInt32()) + $" • ощущается {cur.GetProperty("apparent_temperature").GetDouble():0}°C";
+            WeatherExtra.Text = $"Влажность: {cur.GetProperty("relative_humidity_2m").GetInt32()}% • Ветер: {cur.GetProperty("wind_speed_10m").GetDouble():0} км/ч";
         }
-        catch { WeatherDesc.Text = "Погода недоступна. Проверьте интернет."; }
+        catch { WeatherDesc.Text = "Погода недоступна. Проверьте город и интернет."; }
         finally { weatherBusy = false; }
     }
     private static string WeatherName(int c) => c switch { 0 => "Ясно", 1 or 2 => "Переменная облачность", 3 => "Пасмурно", 45 or 48 => "Туман", 51 or 53 or 55 => "Морось", 61 or 63 or 65 => "Дождь", 71 or 73 or 75 => "Снег", 80 or 81 or 82 => "Ливень", 95 or 96 or 99 => "Гроза", _ => "Погодные условия" };
     private async void WeatherRefresh_Click(object sender, RoutedEventArgs e) => await LoadWeatherAsync();
-    protected override void OnClosed(EventArgs e) { timer.Stop(); computer.Close(); http.Dispose(); base.OnClosed(e); }
+    private void LoadSettings()
+    {
+        try { if (!File.Exists(settingsPath)) return; using var d = JsonDocument.Parse(File.ReadAllText(settingsPath));
+            if (d.RootElement.TryGetProperty("city", out var v)) city = v.GetString() ?? "Барнаул";
+            if (d.RootElement.TryGetProperty("topmost", out var t)) TopCheck.IsChecked = t.GetBoolean();
+        } catch { city = "Барнаул"; }
+    }
+    private void SaveSettings()
+    {
+        try { Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!); File.WriteAllText(settingsPath, JsonSerializer.Serialize(new { city, topmost = TopCheck.IsChecked == true })); } catch { }
+    }
+    private void InitTray()
+    {
+        tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Information, Text = "PC Monitor PRO", Visible = true };
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Открыть", null, (_, _) => Dispatcher.Invoke(() => { Show(); WindowState = WindowState.Normal; Activate(); }));
+        menu.Items.Add("Выход", null, (_, _) => Dispatcher.Invoke(() => { allowExit = true; tray?.Dispose(); Close(); }));
+        tray.ContextMenuStrip = menu; tray.DoubleClick += (_, _) => Dispatcher.Invoke(() => { Show(); WindowState = WindowState.Normal; Activate(); });
+    }
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (!allowExit && tray is not null) { e.Cancel = true; Hide(); TrayHint.Text = "Работает в системном трее"; return; }
+        base.OnClosing(e);
+    }
+    private void CityApply_Click(object sender, RoutedEventArgs e) { if (string.IsNullOrWhiteSpace(CityBox.Text)) return; city = CityBox.Text.Trim(); SaveSettings(); _ = LoadWeatherAsync(); }
+    private void TopCheck_Changed(object sender, RoutedEventArgs e) { Topmost = TopCheck.IsChecked == true; SaveSettings(); }
+    private void StartupCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", true);
+            if (k is null) return; if (StartupCheck.IsChecked == true) k.SetValue("PCMonitorPRO", $"\\\"{Environment.ProcessPath}\\\""); else k.DeleteValue("PCMonitorPRO", false);
+        } catch { AlertText.Text = "Не удалось изменить автозапуск Windows"; }
+    }
+    private void UpdateStartupState() { try { using var k = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run"); StartupCheck.IsChecked = k?.GetValue("PCMonitorPRO") is not null; } catch { } }
+    private void UpdateTopProcesses()
+    {
+        try { TopProcesses.Text = string.Join(" • ", Process.GetProcesses().OrderByDescending(p => { try { return p.WorkingSet64; } catch { return 0L; } }).Take(3).Select(p => $"{p.ProcessName} ({SafeMemory(p)} МБ)")); } catch { }
+    }
+    private static long SafeMemory(Process p) { try { return p.WorkingSet64 / 1024 / 1024; } catch { return 0; } }
+    private void CheckAlerts()
+    {
+        if ((DateTime.Now - lastAlert).TotalMinutes < 3) return;
+        string warning = !double.IsNaN(cpuTemperature) && cpuTemperature >= 85 ? $"CPU {cpuTemperature:0}°C" : !double.IsNaN(gpuTemperature) && gpuTemperature >= 85 ? $"GPU {gpuTemperature:0}°C" : "";
+        if (warning.Length == 0) return; lastAlert = DateTime.Now; AlertText.Text = "ПЕРЕГРЕВ: " + warning;
+        tray?.ShowBalloonTip(5000, "PC Monitor PRO", warning, Forms.ToolTipIcon.Warning);
+    }
+    protected override void OnClosed(EventArgs e) { timer.Stop(); tray?.Dispose(); computer.Close(); http.Dispose(); base.OnClosed(e); }
 }
 public class DiskItem { public string Name { get; set; } = ""; public string Summary { get; set; } = ""; public double UsedPercent { get; set; } public string Detail { get; set; } = ""; }
