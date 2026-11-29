@@ -1,0 +1,26 @@
+name: Extract PC Monitor PRO source
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/extract-source.yml'
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source archive
+        run: unzip -o PC-Monitor-PRO-source.zip -d .
+      - name: Commit extracted source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PC-Monitor-PRO
+          if git diff --cached --quiet; then
+            echo "No extracted source changes."
+          else
+            git commit -m "Extract PC Monitor PRO source files"
+            git push
+          fi
