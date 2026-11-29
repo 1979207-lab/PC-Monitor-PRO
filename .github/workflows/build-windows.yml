@@ -19,6 +19,14 @@ jobs:
       - name: Extract project
         shell: pwsh
         run: Expand-Archive -LiteralPath PC-Monitor-PRO-source.zip -DestinationPath .
+      - name: Fix package version compatibility
+        shell: pwsh
+        run: |
+          $project = 'PC-Monitor-PRO/PCMonitorPRO.csproj'
+          $content = Get-Content $project -Raw
+          $content = $content.Replace('System.Management" Version="8.0.0"', 'System.Management" Version="9.0.0"')
+          Set-Content -Path $project -Value $content -Encoding utf8
+          Get-Content $project
       - name: Publish Windows x64
         run: dotnet publish PC-Monitor-PRO/PCMonitorPRO.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
       - name: Upload EXE artifact
