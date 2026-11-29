@@ -1,101 +1,33 @@
 <Window x:Class="PCMonitorPRO.MainWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="PC Monitor PRO" Height="850" Width="1180" MinHeight="700" MinWidth="950"
- WindowStartupLocation="CenterScreen" Background="#090E19" Foreground="#EAF4FF">
+ Title="PC Monitor PRO" Height="760" Width="520" MinHeight="650" MinWidth="470"
+ WindowStartupLocation="CenterScreen" Background="#080E19" Foreground="#EAF4FF">
  <Window.Resources>
-  <Style x:Key="Panel" TargetType="Border">
-   <Setter Property="Background" Value="#111B2B"/><Setter Property="CornerRadius" Value="14"/>
-   <Setter Property="Padding" Value="18"/><Setter Property="Margin" Value="7"/>
-   <Setter Property="BorderBrush" Value="#263B55"/><Setter Property="BorderThickness" Value="1"/>
-  </Style>
-  <Style x:Key="Metric" TargetType="TextBlock">
-   <Setter Property="FontSize" Value="25"/><Setter Property="FontWeight" Value="SemiBold"/>
-   <Setter Property="Foreground" Value="#36D7FF"/>
-  </Style>
-  <Style x:Key="Caption" TargetType="TextBlock">
-   <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#91A8C2"/>
-  </Style>
+  <Style x:Key="Panel" TargetType="Border"><Setter Property="Background" Value="#111B2B"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="12"/><Setter Property="Margin" Value="4"/><Setter Property="BorderBrush" Value="#263B55"/><Setter Property="BorderThickness" Value="1"/></Style>
+  <Style x:Key="Metric" TargetType="TextBlock"><Setter Property="FontSize" Value="23"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#36D7FF"/></Style>
+  <Style x:Key="Small" TargetType="TextBlock"><Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="#91A8C2"/></Style>
  </Window.Resources>
- <Grid Margin="18">
+ <Grid Margin="10">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <DockPanel Margin="5,0,5,12">
-   <StackPanel>
-    <TextBlock Text="PC MONITOR PRO" FontSize="25" FontWeight="Bold" Foreground="#36D7FF"/>
-    <TextBlock Text="LIVE SYSTEM TELEMETRY  •  FUTURISTIC EDITION" FontSize="10" Foreground="#7189A5" Margin="1,3,0,0"/>
-   </StackPanel>
-   <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
-    <TextBlock x:Name="ClockText" FontSize="20" HorizontalAlignment="Right"/>
-    <TextBlock x:Name="StatusText" Text="Подключение к датчикам..." Foreground="#91A8C2" FontSize="11" HorizontalAlignment="Right"/>
-   </StackPanel>
+  <DockPanel Margin="5,0,5,8">
+   <StackPanel><TextBlock Text="PC MONITOR PRO" FontSize="20" FontWeight="Bold" Foreground="#36D7FF"/><TextBlock Text="MINI • LIVE SYSTEM TELEMETRY" FontSize="9" Foreground="#7189A5"/></StackPanel>
+   <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right"><TextBlock x:Name="ClockText" FontSize="18" HorizontalAlignment="Right"/><TextBlock x:Name="StatusText" Text="Подключение..." Style="{StaticResource Small}"/></StackPanel>
   </DockPanel>
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <UniformGrid Grid.Row="0" Columns="3">
-     <Border Style="{StaticResource Panel}">
-      <StackPanel><TextBlock Text="CPU • ПРОЦЕССОР" Foreground="#91A8C2" FontWeight="Bold"/>
-       <TextBlock x:Name="CpuLoad" Text="— %" Style="{StaticResource Metric}" Margin="0,12,0,2"/>
-       <TextBlock x:Name="CpuTemp" Text="Температура: —" Style="{StaticResource Caption}"/>
-       <TextBlock x:Name="CpuClock" Text="Частота: —" Style="{StaticResource Caption}" Margin="0,5,0,0"/>
-       <ProgressBar x:Name="CpuBar" Height="7" Margin="0,13,0,0" Maximum="100" Foreground="#36D7FF" Background="#26364B"/>
-      </StackPanel>
-     </Border>
-     <Border Style="{StaticResource Panel}">
-      <StackPanel><TextBlock Text="GPU • ВИДЕОКАРТА" Foreground="#91A8C2" FontWeight="Bold"/>
-       <TextBlock x:Name="GpuLoad" Text="— %" Style="{StaticResource Metric}" Margin="0,12,0,2"/>
-       <TextBlock x:Name="GpuTemp" Text="Температура: —" Style="{StaticResource Caption}"/>
-       <TextBlock x:Name="GpuMemory" Text="Видеопамять: —" Style="{StaticResource Caption}" Margin="0,5,0,0"/>
-       <ProgressBar x:Name="GpuBar" Height="7" Margin="0,13,0,0" Maximum="100" Foreground="#9B7BFF" Background="#26364B"/>
-      </StackPanel>
-     </Border>
-     <Border Style="{StaticResource Panel}">
-      <StackPanel><TextBlock Text="RAM • ОПЕРАТИВНАЯ ПАМЯТЬ" Foreground="#91A8C2" FontWeight="Bold"/>
-       <TextBlock x:Name="RamLoad" Text="— %" Style="{StaticResource Metric}" Margin="0,12,0,2"/>
-       <TextBlock x:Name="RamDetail" Text="Использовано: —" Style="{StaticResource Caption}"/>
-       <TextBlock x:Name="RamFree" Text="Свободно: —" Style="{StaticResource Caption}" Margin="0,5,0,0"/>
-       <ProgressBar x:Name="RamBar" Height="7" Margin="0,13,0,0" Maximum="100" Foreground="#55E6A5" Background="#26364B"/>
-      </StackPanel>
-     </Border>
+   <StackPanel>
+    <UniformGrid Columns="2">
+     <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="CPU • ПРОЦЕССОР" Style="{StaticResource Small}"/><TextBlock x:Name="CpuLoad" Text="—%" Style="{StaticResource Metric}"/><ProgressBar x:Name="CpuBar" Height="6" Maximum="100" Background="#26364B" Foreground="#36D7FF"/><TextBlock x:Name="CpuTemp" Text="Температура: —" Style="{StaticResource Small}" Margin="0,5,0,0"/><TextBlock x:Name="CpuClock" Text="Частота: —" Style="{StaticResource Small}"/></StackPanel></Border>
+     <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="GPU • ВИДЕОКАРТА" Style="{StaticResource Small}"/><TextBlock x:Name="GpuLoad" Text="—%" Style="{StaticResource Metric}"/><ProgressBar x:Name="GpuBar" Height="6" Maximum="100" Background="#26364B" Foreground="#9B7BFF"/><TextBlock x:Name="GpuTemp" Text="Температура: —" Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel></Border>
     </UniformGrid>
-    <Grid Grid.Row="1" Margin="0,4,0,0">
-     <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="0.8*"/></Grid.ColumnDefinitions>
-     <Border Grid.Column="0" Style="{StaticResource Panel}">
-      <StackPanel><TextBlock Text="НАКОПИТЕЛИ" FontSize="15" FontWeight="Bold" Foreground="#91A8C2" Margin="0,0,0,12"/>
-       <ItemsControl x:Name="DiskList">
-        <ItemsControl.ItemTemplate><DataTemplate>
-         <StackPanel Margin="0,0,0,12">
-          <DockPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Summary}" DockPanel.Dock="Right" Foreground="#36D7FF"/></DockPanel>
-          <ProgressBar Value="{Binding UsedPercent}" Maximum="100" Height="7" Margin="0,7,0,0" Background="#26364B" Foreground="#36D7FF"/>
-          <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="#91A8C2" Margin="0,4,0,0"/>
-         </StackPanel>
-        </DataTemplate></ItemsControl.ItemTemplate>
-       </ItemsControl>
-      </StackPanel>
-     </Border>
-     <Border Grid.Column="1" Style="{StaticResource Panel}">
-      <StackPanel><TextBlock Text="ПОГОДА • АВТОМАТИЧЕСКИ" FontSize="15" FontWeight="Bold" Foreground="#91A8C2"/>
-       <TextBlock x:Name="WeatherPlace" Text="Определяем местоположение..." FontSize="13" Margin="0,15,0,5"/>
-       <TextBlock x:Name="WeatherTemp" Text="—°" FontSize="42" FontWeight="Bold" Foreground="#36D7FF"/>
-       <TextBlock x:Name="WeatherDesc" Text="Загрузка погоды..." Foreground="#91A8C2"/>
-       <TextBlock x:Name="WeatherExtra" Text="Влажность: —  •  Ветер: —" FontSize="11" Foreground="#91A8C2" Margin="0,12,0,0"/>
-       <Button x:Name="WeatherRefresh" Content="ОБНОВИТЬ ПОГОДУ" Click="WeatherRefresh_Click" Margin="0,18,0,0" Padding="10,7" Background="#18354A" Foreground="#36D7FF" BorderBrush="#285A78"/>
-      </StackPanel>
-     </Border>
-    </Grid>
-    <UniformGrid Grid.Row="2" Columns="3">
-     <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="СИСТЕМА" Foreground="#91A8C2" FontWeight="Bold"/>
-      <TextBlock x:Name="OsText" Text="Windows: —" Margin="0,10,0,0"/><TextBlock x:Name="UptimeText" Text="Работает: —" Foreground="#91A8C2" Margin="0,5,0,0"/>
-     </StackPanel></Border>
-     <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="СЕТЬ" Foreground="#91A8C2" FontWeight="Bold"/>
-      <TextBlock x:Name="NetworkText" Text="Скорость: собираем данные..." Margin="0,10,0,0"/><TextBlock x:Name="IpText" Text="IP: —" Foreground="#91A8C2" Margin="0,5,0,0"/>
-     </StackPanel></Border>
-     <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="ДАТЧИКИ" Foreground="#91A8C2" FontWeight="Bold"/>
-      <TextBlock x:Name="SensorText" Text="Инициализация..." Margin="0,10,0,0"/><TextBlock Text="Часть датчиков зависит от оборудования" FontSize="10" Foreground="#91A8C2" Margin="0,5,0,0"/>
-     </StackPanel></Border>
-    </UniformGrid>
-   </Grid>
+    <Border Style="{StaticResource Panel}"><StackPanel><DockPanel><TextBlock Text="RAM • ОПЕРАТИВНАЯ ПАМЯТЬ" Style="{StaticResource Small}"/><TextBlock x:Name="RamLoad" Text="—%" Foreground="#55E6A5" DockPanel.Dock="Right" FontWeight="Bold"/></DockPanel><ProgressBar x:Name="RamBar" Height="6" Maximum="100" Background="#26364B" Foreground="#55E6A5" Margin="0,8,0,5"/><TextBlock x:Name="RamDetail" Text="Занято: —" Style="{StaticResource Small}"/><TextBlock x:Name="RamFree" Text="Свободно: —" Style="{StaticResource Small}"/></StackPanel></Border>
+    <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="ПОГОДА • ВЫБОР ГОРОДА" Foreground="#91A8C2" FontWeight="Bold"/><DockPanel Margin="0,8,0,0"><TextBox x:Name="CityBox" Text="Барнаул" Background="#0B1422" Foreground="White" BorderBrush="#31516D" Padding="7" VerticalContentAlignment="Center"/><Button Content="ПРИМЕНИТЬ" Click="CityApply_Click" Margin="6,0,0,0" Padding="9,5" Background="#18354A" Foreground="#36D7FF" BorderBrush="#285A78"/></DockPanel><TextBlock x:Name="WeatherPlace" Text="Барнаул" Margin="0,10,0,0"/><TextBlock x:Name="WeatherTemp" Text="—°C" FontSize="32" FontWeight="Bold" Foreground="#36D7FF"/><TextBlock x:Name="WeatherDesc" Text="Загрузка погоды..." Style="{StaticResource Small}"/><TextBlock x:Name="WeatherExtra" Text="" Style="{StaticResource Small}" Margin="0,5,0,0"/><Button x:Name="WeatherRefresh" Content="ОБНОВИТЬ ПОГОДУ" Click="WeatherRefresh_Click" Margin="0,9,0,0" Padding="7,5" Background="#18354A" Foreground="#36D7FF" BorderBrush="#285A78"/></StackPanel></Border>
+    <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="ДИСКИ" Foreground="#91A8C2" FontWeight="Bold"/><ItemsControl x:Name="DiskList"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,7,0,0"><DockPanel><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding Summary}" Foreground="#36D7FF" DockPanel.Dock="Right"/></DockPanel><ProgressBar Value="{Binding UsedPercent}" Maximum="100" Height="5" Background="#26364B"/><TextBlock Text="{Binding Detail}" Style="{StaticResource Small}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
+    <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="СЕТЬ И СИСТЕМА" Foreground="#91A8C2" FontWeight="Bold"/><TextBlock x:Name="NetworkText" Text="Скорость: —" Margin="0,7,0,0"/><TextBlock x:Name="IpText" Text="IP: —" Style="{StaticResource Small}"/><TextBlock x:Name="OsText" Text="Windows: —" Style="{StaticResource Small}" Margin="0,5,0,0"/><TextBlock x:Name="UptimeText" Text="Работает: —" Style="{StaticResource Small}"/></StackPanel></Border>
+    <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="ПРОЦЕССЫ • TOP 3 ПО ПАМЯТИ" Foreground="#91A8C2" FontWeight="Bold"/><TextBlock x:Name="TopProcesses" Text="Собираем данные..." TextWrapping="Wrap" Style="{StaticResource Small}" Margin="0,6,0,0"/><TextBlock Text="FPS: требуется поддержка API конкретной игры" Style="{StaticResource Small}" Margin="0,6,0,0"/></StackPanel></Border>
+    <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="НАСТРОЙКИ" Foreground="#91A8C2" FontWeight="Bold"/><CheckBox x:Name="StartupCheck" Content="Запускать вместе с Windows" Foreground="#EAF4FF" Margin="0,8,0,0" Checked="StartupCheck_Changed" Unchecked="StartupCheck_Changed"/><CheckBox x:Name="TopCheck" Content="Поверх остальных окон" Foreground="#EAF4FF" Margin="0,7,0,0" Checked="TopCheck_Changed" Unchecked="TopCheck_Changed"/><TextBlock x:Name="AlertText" Text="Предупреждения о температуре CPU/GPU от 85°C" Style="{StaticResource Small}" Margin="0,8,0,0"/><TextBlock x:Name="SensorText" Text="Инициализация датчиков..." Style="{StaticResource Small}" Margin="0,5,0,0"/></StackPanel></Border>
+   </StackPanel>
   </ScrollViewer>
-  <TextBlock Grid.Row="2" Text="PC MONITOR PRO  |  Обновление показателей каждые 2 секунды" Foreground="#526A86" FontSize="10" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+  <TextBlock Grid.Row="2" x:Name="TrayHint" Text="Закрытие окна сворачивает приложение в системный трей" Foreground="#526A86" FontSize="9" HorizontalAlignment="Center" Margin="0,7,0,0"/>
  </Grid>
 </Window>
